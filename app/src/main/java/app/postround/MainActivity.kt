@@ -17,6 +17,16 @@ class MainActivity : AppCompatActivity() {
         setContent { PostTheme { Root() } }
     }
 
+    override fun onStart() {
+        super.onStart()
+        app.postround.work.Tracker.of(this).shown(true)
+    }
+
+    override fun onStop() {
+        app.postround.work.Tracker.of(this).shown(false)
+        super.onStop()
+    }
+
     override fun onPause() {
         container.visible = false
         super.onPause()

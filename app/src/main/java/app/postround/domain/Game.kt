@@ -37,8 +37,11 @@ class Game(val c: Content) {
     fun cap(s: GameState) = CAP + if (s.belt) 4 else 0
     fun load(s: GameState) = s.bag.sumOf { it.weight }
 
-    /** The round grows with the letters handed: from 300 m around home to most of the district. */
-    fun radius(s: GameState) = min(MAX_RADIUS, 300.0 + s.done * 5.0)
+    /** The round grows with the letters handed: from 300 m around home to most of the district; or as far as the postman chose (#28). */
+    fun radius(s: GameState) = if (s.reach > 0) s.reach.toDouble() else min(MAX_RADIUS, 300.0 + s.done * 5.0)
+
+    /** With a chosen distance, the doors mail may go to (the round); null when the round just grows. */
+    private fun limit(s: GameState, r: Round): Set<String>? = if (s.reach > 0) onRound(s, r).mapTo(HashSet()) { it.id } else null
 
     fun rank(s: GameState): Int = RANKS.indexOfLast { s.done >= it.first }.coerceAtLeast(0)
     fun rankName(s: GameState) = RANKS[rank(s)].second
@@ -99,13 +102,24 @@ class Game(val c: Content) {
 
     fun reopen(s: GameState, id: String) { s.closed -= id }
 
+    /** Streets whose stamp can still be had: collected already, or with a house the postman can reach (#29). */
+    fun openStreets(s: GameState, r: Round): List<String> {
+        val open = r.houses.filter { it.id !in s.closed }.mapTo(HashSet()) { it.street }
+        return r.streets.filter { it in s.streets || it in open }
+    }
+
     /**
      * Everyone and everything whose house is gone from the map (after a move, #5) or marked unreachable (#4)
      * gets a new one on the round: the people of the stories, the paper's subscribers, the mail in the bag and
      * on its way. Stories, stamps and the journal stay as they were.
      */
     fun rehome(s: GameState, r: Round) {
-        val lost = s.cast.filterValues { !reachableDoor(s, r, it) }.keys.toList()
+        // with a chosen distance (#28), a door beyond it is as good as gone: its people and mail move nearer
+        val lim = limit(s, r)
+        fun reachableDoor(s: GameState, r: Round, id: String) = this.reachableDoor(s, r, id) && (lim == null || id == "post" || id in lim)
+        // the people of finished stories keep their far houses: no more mail goes to them
+        val busy = c.arcs.filter { it.id !in s.arcDone }.flatMapTo(HashSet()) { it.cast }
+        val lost = s.cast.filter { (id, h) -> !this.reachableDoor(s, r, h) || lim != null && id in busy && !reachableDoor(s, r, h) }.keys.toList()
         lost.forEach { s.cast.remove(it) }
         if (lost.isNotEmpty()) castFor(s, r, lost)
         val round = onRound(s, r)
@@ -216,7 +230,9 @@ class Game(val c: Content) {
             if (id in s.cast) continue
             val m = c.cast[id] ?: continue
             val taken = s.cast.values.toSet() + s.subs
-            val homes = round.filter { it.id !in taken && it.kind == "home" }.ifEmpty { r.houses.filter { it.id !in taken && it.id !in s.closed } }
+            // with a chosen distance (#28) nobody is settled beyond it: a shop or a shared house on the round will do
+            val homes = round.filter { it.id !in taken && it.kind == "home" }.ifEmpty {
+                if (s.reach > 0) round.filter { it.id !in taken }.ifEmpty { round } else r.houses.filter { it.id !in taken && it.id !in s.closed } }
             if (homes.isEmpty()) continue
             fun far(a: House, b: House) = hypot((a.doorX - b.doorX).toDouble(), (a.doorY - b.doorY).toDouble()) * r.d.mpp
             fun jitter(h: House) = Terrain.hash(Round.strHash(h.id + id).toInt(), 3)
@@ -456,13 +472,20 @@ class Game(val c: Content) {
 
     // ------------------------------------------------------------------ on the walk
 
+    /** Walking adds up, with no telegram (the game is closed and the round is off). */
+    fun walkedOnly(s: GameState, now: Now, metres: Double) {
+        if (s.day != now.day) return
+        s.km += metres / 1000; s.kmToday += metres / 1000; s.today().km = s.kmToday
+    }
+
     /** Walking adds up; once in a day a telegram comes, for a house a short walk away. */
     fun walked(s: GameState, r: Round, now: Now, metres: Double, x: Float, y: Float): Item? {
         s.km += metres / 1000; s.kmToday += metres / 1000; s.today().km = s.kmToday
         if (s.tgDay == now.day || now.hour !in 8..20 || c.telegrams.isEmpty() || s.day != now.day) return null
         val at = .25 + Terrain.hash(now.day.toInt(), 17) * 1.2
         if (s.kmToday < at) return null
-        val near = r.houses.filter { it.id !in s.closed && r.metresDoor(it, x, y) in 150.0..520.0 }
+        val lim = limit(s, r)
+        val near = r.houses.filter { it.id !in s.closed && (lim == null || it.id in lim) && r.metresDoor(it, x, y) in 150.0..520.0 }
         // the way home rather than the other way (#12): houses no farther from home than where the postman stands
         val (hx, hy) = homeXY(s, r)
         val here = hypot((x - hx).toDouble(), (y - hy).toDouble())

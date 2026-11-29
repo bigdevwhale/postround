@@ -87,7 +87,6 @@ fun Root() {
         if (wasWalking && !walking && sheet == null && s != null && c.roundFrom > 0 && s.delivered.any { it.at >= c.roundFrom }) sheet = Sheet.Delivered(s.day, c.roundFrom)
         wasWalking = walking
     }
-    DisposableEffect(Unit) { val tr = Tracker.of(ctx); tr.start(); onDispose { tr.stop() } }
     ver.let { }
     if (c.state?.home == null || c.terrain == null && !c.store.hasDistrict()) { Onboarding(); return }
     val nav = Nav({ tab = it }, { sheet = it }) { id -> c.selected.value = id; tab = 0 }

@@ -148,6 +148,26 @@ private object Outlines {
     }
 }
 
+/**
+ * The house drawn under a tap (#26). Buildings stand up from their footprint by their wall height and the nearer
+ * ones cover the farther, so a tap on a tall front house belongs to it, not to the yard behind its roof: look down
+ * from the tap for the nearest footprint whose walls reach up to it.
+ */
+fun houseAt(t: app.postround.domain.Terrain, r: app.postround.domain.Round, ax: Float, ay: Float): House? {
+    val xi = ax.toInt(); val yi = ay.toInt()
+    if (xi !in 0 until t.w) return null
+    val top = t.blocks.maxOfOrNull { it.h } ?: 0
+    for (dy in top downTo 0) {
+        val y = yi + dy
+        if (y !in 0 until t.h) continue
+        val bi = t.bid[y * t.w + xi]
+        if (bi < 0) continue
+        val b = t.blocks[bi]
+        if (dy <= b.h) return r.byBlock[b.index]
+    }
+    return null
+}
+
 /** The order to walk the houses in: the telegram first, then always the nearest next. */
 fun routeOf(c: AppContainer, fromX: Float, fromY: Float): List<House> {
     val s = c.state ?: return emptyList(); val r = c.round ?: return emptyList()
@@ -229,9 +249,7 @@ fun MapScreen(nav: Nav) {
                         onTap = { o ->
                             val kk = size.width / vw.toFloat()
                             val ax = cx + o.x / kk; val ay = cy + o.y / kk
-                            val xi = ax.toInt(); val yi = ay.toInt()
-                            val bi = if (xi in 0 until t.w && yi in 0 until t.h) t.bid[yi * t.w + xi] else -1
-                            val h = if (bi >= 0) r.byBlock[t.blocks[bi].index] else null
+                            val h = houseAt(t, r, ax, ay)
                             c.selected.value = h?.id ?: withMail.keys.mapNotNull { r.byId[it] }.minByOrNull { hypot((it.block.cx - ax).toDouble(), (it.block.y0 - it.block.h - ay).toDouble()) }
                                 ?.takeIf { hypot((it.block.cx - ax).toDouble(), (it.block.y0 - it.block.h - ay).toDouble()) < 10 }?.id
                         },

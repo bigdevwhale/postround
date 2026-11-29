@@ -6,6 +6,26 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.4.0] - 2026-11-29
+
+### Added
+- **How far to go:** Settings → "how far to go". The round can keep growing with experience or stay within 300, 500 or 800 metres of home; mail and the people of running stories beyond it move nearer (#28, #14, #18).
+- **Corner houses** show both their addresses, as on their two plates (#26).
+
+### Fixed
+- A tap on the map picks the building drawn there: a tall house in front, not the yard behind its roof (#26).
+- A street whose every house is marked "Can't get to this house" no longer leaves a stamp that can never be had (#29).
+- "Threads" in the poste restante window counts every correspondence, finished and running, as the list below it does (#15).
+- No telegram comes while the game is in the background and no round is on: the GPS listens only while the game is on screen or the round is on (#30).
+- "You're riding" no longer sticks while standing still: the GPS's own speed is used, a jump of the position isn't taken for a ride, and it ends half a minute after the phone stops (#25).
+
+<!-- tg
+Можно выбрать, как далеко носить почту: 300, 500, 800 метров от дома или как раньше, по опыту
+На карте выбирается тот дом, на который нажали, а у угловых домов видны оба адреса
+Исправлено: телеграммы больше не приходят, когда игра свёрнута и обход не начат, а «вы едете» не застревает, когда стоите
+Улица, где ко всем домам не пройти, больше не держит неоткрываемую марку, а нити в «Окошке» считаются правильно
+-->
+
 ## [1.3.0] - 2026-11-20
 
 ### Added

@@ -17,7 +17,14 @@ class House(
     /** Where the postman stands at the door: a pavement pixel in front of the house. */
     val doorX: Int, val doorY: Int,
 ) {
-    fun addr(ru: Boolean) = Round.short(street, ru) + ", " + number
+    /** A corner house's other address on the cross street ("street|number"), as on its second plate (#26). */
+    var alt: String = ""
+        internal set
+
+    fun addr(ru: Boolean) = Round.short(street, ru) + ", " + number + alt.takeIf { it.isNotEmpty() }?.let { a ->
+        val (st, n) = a.split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        if (st == street) " / $n" else " / " + Round.short(st, ru) + ", " + n
+    }.orEmpty()
 }
 
 /** What a house looks like and what is near it: for letters without an address. */
@@ -58,13 +65,20 @@ class Round(val d: District, val t: Terrain) {
         for (p in d.places) if (p.kind in setOf("amenity=school", "amenity=kindergarten", "amenity=library", "amenity=college", "amenity=university")) blockAt(p.x, p.y)?.let { instAt += it.index }
         val out = LinkedHashMap<String, House>()
         val taken = HashSet<Int>()
+        val atBlock = HashMap<Int, House>()
         for (a in d.addrs) {
             val parts = a.name.split('|')
             // «10 литГ», «10 лит. Г» → «10Г»: the letter of a building in a block, as written on the plate
             val num = parts.getOrElse(1) { "" }.trim().replace(Regex("""\s*лит\.?\s*"""), "").replace(Regex("""\s*корп\.?\s*"""), "к")
             if (num.isEmpty() || num.length > 12) continue
             val b = blockAt(a.x, a.y) ?: continue
-            if (b.index in taken || b.area < 12) continue
+            if (b.area < 12) continue
+            // a second address of a building already on the round: the corner plate, shown beside the first
+            if (b.index in taken) {
+                val st = parts[0].ifBlank { null }
+                atBlock[b.index]?.let { h -> if (h.alt.isEmpty() && st != null && "$st|$num" != h.id) h.alt = "$st|$num" }
+                continue
+            }
             // inside works, a railway yard or military land: no door the postman can reach (#4)
             if (d.shut.any { inside(it, b.cx, b.cy) }) continue
             val street = parts[0].ifBlank { nearestStreet(b.cx, b.cy) ?: continue }
@@ -77,7 +91,7 @@ class Round(val d: District, val t: Terrain) {
                 else -> "home"
             }
             val (dx, dy) = door(b)
-            out[id] = House(id, street, num, b, kind, dx, dy)
+            out[id] = House(id, street, num, b, kind, dx, dy).also { atBlock[b.index] = it }
             taken += b.index
         }
         houses = out.values.toList()

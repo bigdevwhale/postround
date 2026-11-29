@@ -103,9 +103,9 @@ fun Onboarding() {
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         granted = r[Manifest.permission.ACCESS_FINE_LOCATION] == true || r[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (granted) Tracker.of(ctx).start()
+        if (granted) Tracker.of(ctx).retry()
     }
-    LaunchedEffect(granted) { if (granted) Tracker.of(ctx).start() }
+    LaunchedEffect(granted) { if (granted) Tracker.of(ctx).retry() }
     val now = LocalDateTime.now()
     val m = Moment(now.hour * 60 + now.minute, Sky(sun = true), now.monthValue, now.toLocalDate().toEpochDay())
     val pages = 4

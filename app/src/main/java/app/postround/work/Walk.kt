@@ -26,36 +26,43 @@ import app.postround.container
 import app.postround.domain.Geo
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Listens to the GPS while the app is open or the round is on, and feeds every fix to the game. */
+/**
+ * Listens to the GPS only while the game is on screen or the round is on, and feeds every fix to the game.
+ * With the game in the background and no round, the GPS is off: no walking is counted and no telegram comes (#30).
+ */
 class Tracker(private val context: Context) : LocationListener {
     private val lm = context.getSystemService(LocationManager::class.java)
-    private var users = 0
+    private var shown = false
+    private var round = false
+    private var on = false
 
     val allowed get() = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    /** The game came on screen or went off it. */
+    @Synchronized fun shown(v: Boolean) { shown = v; apply() }
+    /** The round began or ended. */
+    @Synchronized fun round(v: Boolean) { round = v; apply() }
+    /** The permission was just given: start if the game is on screen. */
+    @Synchronized fun retry() { if (!on) apply() }
+
     @SuppressLint("MissingPermission")
-    @Synchronized
-    fun start() {
-        if (!allowed) return
-        if (users++ > 0) return
+    private fun apply() {
+        val want = (shown || round) && allowed
+        if (want == on) return
+        on = want
+        if (!want) { runCatching { lm.removeUpdates(this) }; return }
         for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
             if (runCatching { lm.isProviderEnabled(p) }.getOrDefault(false)) {
                 runCatching { lm.requestLocationUpdates(p, 4000L, 4f, this, Looper.getMainLooper()) }
-                runCatching { lm.getLastKnownLocation(p) }.getOrNull()?.let { onLocationChanged(it) }
+                runCatching { lm.getLastKnownLocation(p) }.getOrNull()?.takeIf { System.currentTimeMillis() - it.time < 120_000 }?.let { onLocationChanged(it) }
             }
         }
-    }
-
-    @Synchronized
-    fun stop() {
-        if (users == 0) return
-        if (--users == 0) runCatching { lm.removeUpdates(this) }
     }
 
     override fun onLocationChanged(l: Location) {
         // the demo lives on Petrogradka: the real position would put the postman off its map (long-press moves instead)
         if (app.postround.BuildConfig.DEMO) return
-        context.container.fix(Geo(l.latitude, l.longitude), if (l.hasAccuracy()) l.accuracy else 30f)
+        context.container.fix(Geo(l.latitude, l.longitude), if (l.hasAccuracy()) l.accuracy else 30f, if (l.hasSpeed() && l.provider == LocationManager.GPS_PROVIDER) l.speed else -1f)
     }
 
     @Deprecated("Deprecated in Java")
@@ -83,13 +90,13 @@ class WalkService : Service() {
         if (!ok) { stopSelf(); return START_NOT_STICKY }
         if (!running) {
             container.roundFrom = System.currentTimeMillis(); container.roundKm = container.state?.kmToday ?: 0.0
-            running = true; walking.value = true; Tracker.of(this).start()
+            running = true; walking.value = true; Tracker.of(this).round(true)
         }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
-        if (running) { running = false; walking.value = false; Tracker.of(this).stop() }
+        if (running) { running = false; walking.value = false; Tracker.of(this).round(false) }
         super.onDestroy()
     }
 

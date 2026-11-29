@@ -153,19 +153,21 @@ fun AlbumScreen(nav: Nav) {
     val ru = ru()
     c.version.collectAsState().value
     val s = c.state ?: return; val r = c.round ?: return
-    val got = r.streets.count { it in s.streets }
+    // a street whose every house is out of reach has no stamp to wait for (#29)
+    val streets = c.game.openStreets(s, r)
+    val got = streets.count { it in s.streets }
     val month = c.now().month
     LazyVerticalGrid(GridCells.Adaptive(82.dp), Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Text(w(ru, "Марки улиц", "Street stamps"), style = T.Title)
-                Text(w(ru, "У каждой улицы района своя марка. Она приходит с первым вручением на этой улице. Собрано $got из ${r.streets.size}.",
-                    "Every street of the district has its own stamp. It comes with your first delivery there. $got of ${r.streets.size} collected."), style = T.Small)
-                Segments(got / r.streets.size.coerceAtLeast(1).toFloat(), Modifier.padding(top = 6.dp), 20)
+                Text(w(ru, "У каждой улицы района своя марка. Она приходит с первым вручением на этой улице. Собрано $got из ${streets.size}.",
+                    "Every street of the district has its own stamp. It comes with your first delivery there. $got of ${streets.size} collected."), style = T.Small)
+                Segments(got / streets.size.coerceAtLeast(1).toFloat(), Modifier.padding(top = 6.dp), 20)
             }
         }
-        val order = r.streets.sortedByDescending { s.streets[it] != null }
+        val order = streets.sortedByDescending { s.streets[it] != null }
         items(order, key = { it }) { st ->
             val have = st in s.streets
             Column(Modifier.clickable { nav.open(Sheet.Stamp(st)) }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -201,10 +203,10 @@ fun WindowScreen(nav: Nav) {
                 FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Stat("${s.done}", w(ru, "вручено", "delivered"))
                     Stat(km(s.km, ru), w(ru, "пройдено", "walked"))
-                    Stat("${s.streets.size}/${r.streets.size}", w(ru, "марок", "stamps"))
+                    Stat("${s.streets.size}/${g.openStreets(s, r).size}", w(ru, "марок", "stamps"))
                     Stat("${s.tgOk}/${s.tgAll}", w(ru, "телеграмм вовремя", "telegrams on time"))
                     Stat("${s.riddles}", w(ru, "без адреса", "no address"))
-                    Stat("${s.threads.size}", w(ru, "нитей", "threads"))
+                    Stat("${s.arcs.size}", w(ru, "нитей", "threads"))
                     if (s.healthFrom >= 0) s.log.filter { it.day > s.day - 7 && it.steps > 0 }.sumOf { it.steps }.takeIf { it > 0 }?.let { n ->
                         Stat("%,d".format(n).replace(',', ' '), w(ru, "шагов за неделю", "steps this week"))
                     }

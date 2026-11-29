@@ -107,6 +107,8 @@ class GameState {
     var riddleNext: Long = 1
     val riddleUsed = ArrayList<String>()
     var belt = false
+    /** How far from home mail goes (#28, #14, #18), metres; 0 – it grows with the letters handed. */
+    var reach = 0
     /** Steps from Health Connect since this day; -1 when not connected. */
     var healthFrom: Long = -1
     /** The phone's step counter at its last reading (it counts from the last reboot); -1 before the first. */
@@ -140,7 +142,7 @@ class GameState {
         o.put("gifts", JSONArray(gifts)).put("log", JSONArray(log.map { it.toJson() })).put("subs", JSONArray(subs))
         o.put("paperN", paperN).put("chessToday", chessToday).put("done", done).put("tgOk", tgOk).put("tgAll", tgAll).put("tgDay", tgDay)
         o.put("km", km).put("kmToday", kmToday).put("riddles", riddles).put("riddleTries", riddleTries).put("riddleNext", riddleNext)
-        o.put("riddleUsed", JSONArray(riddleUsed)).put("belt", belt).put("healthFrom", healthFrom).put("counter", counter)
+        o.put("riddleUsed", JSONArray(riddleUsed)).put("belt", belt).put("reach", reach).put("healthFrom", healthFrom).put("counter", counter)
         o.put("fillerUsed", JSONArray(fillerUsed.sorted())).put("tgUsed", JSONArray(tgUsed.sorted())).put("paperUsed", JSONArray(paperUsed.sorted()))
         return o
     }
@@ -171,7 +173,7 @@ class GameState {
             paperN = o.optInt("paperN"); chessToday = o.optInt("chessToday"); done = o.optInt("done"); tgOk = o.optInt("tgOk"); tgAll = o.optInt("tgAll"); tgDay = o.optLong("tgDay", -1)
             km = o.optDouble("km"); kmToday = o.optDouble("kmToday"); riddles = o.optInt("riddles"); riddleTries = o.optInt("riddleTries"); riddleNext = o.optLong("riddleNext", 1)
             o.optJSONArray("riddleUsed")?.let { a -> for (i in 0 until a.length()) riddleUsed += a.getString(i) }
-            belt = o.optBoolean("belt"); healthFrom = o.optLong("healthFrom", -1); counter = o.optLong("counter", -1)
+            belt = o.optBoolean("belt"); reach = o.optInt("reach"); healthFrom = o.optLong("healthFrom", -1); counter = o.optLong("counter", -1)
             for ((k, set) in listOf("fillerUsed" to fillerUsed, "tgUsed" to tgUsed, "paperUsed" to paperUsed)) o.optJSONArray(k)?.let { a -> for (i in 0 until a.length()) set += a.getInt(i) }
         }
     }

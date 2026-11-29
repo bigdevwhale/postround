@@ -39,6 +39,9 @@ import java.time.LocalDateTime
 /** Half the side of the district square around home, metres. */
 const val DISTRICT_HALF = 800.0
 
+/** How long «riding» holds after the last fast fix, ms. */
+private const val RIDE_HOLD = 30_000L
+
 /** Holds the game for the whole app: content, the player's state, the district and the weather. */
 class AppContainer(context: Context) {
     val app: Context = context.applicationContext
@@ -82,6 +85,9 @@ class AppContainer(context: Context) {
 
     private var lastFix: Geo? = null
     private var lastFixAt = 0L
+    /** When the phone last moved faster than a walk: riding ends by itself half a minute after. */
+    @Volatile private var fastAt = 0L
+    private var rideCheck: kotlinx.coroutines.Job? = null
 
     fun changed() {
         state?.let { store.save(it) }
@@ -142,6 +148,13 @@ class AppContainer(context: Context) {
         val s = state ?: return; val r = round ?: return
         synchronized(this) { game.close(s, r, id) }
         if (selected.value == id) selected.value = null
+        changed()
+    }
+
+    /** How far from home mail goes (#28): 0 – it grows; else metres. What lies beyond moves nearer. */
+    fun setReach(m: Int) {
+        val s = state ?: return; val r = round ?: return
+        synchronized(this) { s.reach = m; game.rehome(s, r) }
         changed()
     }
 
@@ -295,7 +308,7 @@ class AppContainer(context: Context) {
 
     /** A new position from the GPS: distance walked, a telegram maybe, mail handed over in a pocket. */
     @Synchronized
-    fun fix(at: Geo, accuracy: Float) {
+    fun fix(at: Geo, accuracy: Float, speed: Float = -1f) {
         here.value = at
         val s = state ?: return
         val r = round ?: return
@@ -306,10 +319,17 @@ class AppContainer(context: Context) {
         lastFix?.let { prev ->
             val m = prev.metres(at)
             val secs = (t - lastFixAt) / 1000.0
-            riding.value = secs > 0 && m / secs > 4.5 && m > 25
+            // the GPS's own speed when it has one; else the distance over time, but only beyond what the two fixes could
+            // be off by: a jump of the position while standing is not a ride (#25)
+            val fast = if (speed >= 0f) speed > 4.5f else secs > 0 && m / secs > 4.5 && m > 25 + accuracy
+            if (fast) fastAt = t
+            riding.value = fast || (riding.value && t - fastAt < RIDE_HOLD)
+            if (riding.value) armRideCheck()
             if (m in 3.0..300.0 && !riding.value) {
                 val (x, y) = xy(at) ?: return@let
-                game.walked(s, r, now, m, x, y)?.let { tg -> telegram.value = tg; notify(Notes.telegram(this, tg)) }
+                // a telegram comes only to a postman who is out: on the round, or with the game open (#30)
+                if (visible || WalkService.running) game.walked(s, r, now, m, x, y)?.let { tg -> telegram.value = tg; notify(Notes.telegram(this, tg)) }
+                else game.walkedOnly(s, now, m)
                 game.topUp(s, now)
             }
         }
@@ -325,6 +345,15 @@ class AppContainer(context: Context) {
             }
         }
         changed()
+    }
+
+    /** The phone stopped: no new fix comes while standing still, so riding is ended by the clock. */
+    private fun armRideCheck() {
+        rideCheck?.cancel()
+        rideCheck = scope.launch {
+            kotlinx.coroutines.delay(RIDE_HOLD + 500)
+            if (System.currentTimeMillis() - fastAt >= RIDE_HOLD) riding.value = false
+        }
     }
 
     private fun notify(n: Pair<Int, android.app.Notification>?) {

@@ -95,4 +95,26 @@ class RoundTest {
         assertTrue(s.bag.all { g.reachableDoor(s, r, it.to) })
         assertEquals(stories, s.arcs.toMap())
     }
+
+    /** A chosen distance (#28): after ninety days the round is wide; kept to 300 m, every door is within it. */
+    @Test
+    fun reach() {
+        val r = round()
+        val g = Game(content)
+        val today = LocalDate.of(2026, 10, 1)
+        val s = g.newGame(DemoSeed.HOME, Now(today))
+        DemoSeed.play(g, s, r, today.plusDays(90), 90)
+        s.reach = 300
+        g.rehome(s, r)
+        val near = g.onRound(s, r).map { it.id }.toSet()
+        val busy = content.arcs.filter { it.id !in s.arcDone }.flatMap { it.cast }.toSet()
+        assertTrue(s.cast.filterKeys { it in busy }.values.all { it in near })
+        assertTrue(s.subs.all { it in near })
+        assertTrue(s.bag.all { it.to == "post" || it.to in near })
+        assertTrue(s.queue.all { it.to == "post" || it.to in near })
+        val next = today.plusDays(91)
+        g.morning(s, r, Now(next))
+        assertTrue("new mail stays near", s.bag.all { it.to == "post" || it.to in near })
+        assertEquals(300, GameState.fromJson(s.toJson()).reach)
+    }
 }

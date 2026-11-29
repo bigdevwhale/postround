@@ -74,6 +74,7 @@ fun SettingsView() {
             }
         }
 
+        ReachSection()
         HealthSection()
         MoveSection()
         SaveSection()
@@ -105,6 +106,25 @@ fun SettingsView() {
 }
 
 /** Moving house (#5): the round is drawn again around where the player stands, and nothing earned is lost. */
+/** How far from home mail goes (#28, #14, #18). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ReachSection() {
+    val ru = ru()
+    val c = LocalContext.current.container
+    c.version.collectAsState().value
+    val s = c.state ?: return
+    Text(w(ru, "как далеко носить", "how far to go"), style = T.Eyebrow, modifier = Modifier.padding(top = 6.dp))
+    Text(w(ru, "Обычно участок растёт вместе с опытом: сначала 300 метров вокруг дома, потом дальше. Можно оставить его поменьше. Почта, которая уже лежит в сумке для дальних домов, найдёт адрес поближе.",
+        "Usually the round grows with experience: 300 metres round home at first, then farther. You can keep it smaller. Mail already in the bag for far houses finds an address nearer."), style = T.Small)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((m, label) in listOf(0 to w(ru, "Растёт с опытом", "Grows"), 300 to w(ru, "300 м", "300 m"), 500 to w(ru, "500 м", "500 m"), 800 to w(ru, "800 м", "800 m"))) {
+            PixelButton(label, { if (s.reach != m) c.setReach(m) }, kind = if (s.reach == m) Kind.PRIMARY else Kind.GHOST)
+        }
+    }
+    if (s.reach == 0) Text(w(ru, "Сейчас участок – около ${c.game.radius(s).toInt()} м вокруг дома.", "The round is now about ${c.game.radius(s).toInt()} m round home."), style = T.Small)
+}
+
 @Composable
 private fun MoveSection() {
     val ru = ru()
