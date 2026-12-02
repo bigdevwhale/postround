@@ -85,6 +85,7 @@ class AppContainer(context: Context) {
 
     private var lastFix: Geo? = null
     private var lastFixAt = 0L
+    private var lastFixAcc = 0f
     /** When the phone last moved faster than a walk: riding ends by itself half a minute after. */
     @Volatile private var fastAt = 0L
     private var rideCheck: kotlinx.coroutines.Job? = null
@@ -320,8 +321,8 @@ class AppContainer(context: Context) {
             val m = prev.metres(at)
             val secs = (t - lastFixAt) / 1000.0
             // the GPS's own speed when it has one; else the distance over time, but only beyond what the two fixes could
-            // be off by: a jump of the position while standing is not a ride (#25)
-            val fast = if (speed >= 0f) speed > 4.5f else secs > 0 && m / secs > 4.5 && m > 25 + accuracy
+            // be off by together: a jump of the position while standing is not a ride (#25, #32)
+            val fast = if (speed >= 0f) speed > 4.5f else secs > 0 && m / secs > 4.5 && m > 25 + accuracy + lastFixAcc
             if (fast) fastAt = t
             riding.value = fast || (riding.value && t - fastAt < RIDE_HOLD)
             if (riding.value) armRideCheck()
@@ -333,7 +334,7 @@ class AppContainer(context: Context) {
                 game.topUp(s, now)
             }
         }
-        lastFix = at; lastFixAt = t
+        lastFix = at; lastFixAt = t; lastFixAcc = accuracy
         if (s.healthFrom < 0) scope.launch { readSensor() }
         // in a pocket on the round: hand over by itself and keep the story for later
         if (!visible && WalkService.running && !riding.value) {

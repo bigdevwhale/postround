@@ -35,6 +35,8 @@ class Tracker(private val context: Context) : LocationListener {
     private var shown = false
     private var round = false
     private var on = false
+    /** When the last GPS fix came (elapsed ms), so the network's fixes stay out while the GPS is heard. */
+    @Volatile private var gpsAt = 0L
 
     val allowed get() = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
@@ -62,6 +64,10 @@ class Tracker(private val context: Context) : LocationListener {
     override fun onLocationChanged(l: Location) {
         // the demo lives on Petrogradka: the real position would put the postman off its map (long-press moves instead)
         if (app.postround.BuildConfig.DEMO) return
+        // the network's guess lands a block or two off: while the GPS is heard, it alone moves the postman (#32)
+        val gps = l.provider == LocationManager.GPS_PROVIDER
+        val t = android.os.SystemClock.elapsedRealtime()
+        if (gps) gpsAt = t else if (gpsAt > 0 && t - gpsAt < GPS_FRESH) return
         context.container.fix(Geo(l.latitude, l.longitude), if (l.hasAccuracy()) l.accuracy else 30f, if (l.hasSpeed() && l.provider == LocationManager.GPS_PROVIDER) l.speed else -1f)
     }
 
@@ -71,6 +77,7 @@ class Tracker(private val context: Context) : LocationListener {
     override fun onProviderDisabled(provider: String) = Unit
 
     companion object {
+        private const val GPS_FRESH = 20_000L
         @Volatile private var one: Tracker? = null
         fun of(c: Context) = one ?: synchronized(this) { one ?: Tracker(c.applicationContext).also { one = it } }
     }

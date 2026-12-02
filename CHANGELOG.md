@@ -6,6 +6,17 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.4.1] - 2026-12-02
+
+### Fixed
+- The postman no longer jumps a block or two away and isn't taken for riding while walking: while the GPS is heard, the network's rougher guesses of the position are left out, and a jump between two fixes counts as a ride only beyond what both could be off by (#32).
+- The question about the unaddressed letter goes to the house you stand at, not to a tall one next door whose walls reach over it; tap a house on the map to ask there (#31).
+
+<!-- tg
+Местоположение больше не скачет на пару кварталов, и игра реже думает, что вы едете, когда идёте пешком
+Вопрос про письмо без адреса задаётся у того дома, где вы стоите, а не у соседней многоэтажки. Можно нажать на дом на карте, чтобы спросить именно там
+-->
+
 ## [1.4.0] - 2026-11-29
 
 ### Added

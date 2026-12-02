@@ -117,4 +117,31 @@ class RoundTest {
         assertTrue("new mail stays near", s.bag.all { it.to == "post" || it.to in near })
         assertEquals(300, GameState.fromJson(s.toJson()).reach)
     }
+
+    /** Standing on a small house beside a tall one, the question goes to the small one, not over its roof (#31). */
+    @Test
+    fun askWhereStood() {
+        val r = round()
+        val g = Game(content)
+        var spots = 0; var oldWrong = 0; var newWrong = 0
+        for (h in r.houses) {
+            val b = h.block
+            for (y in b.y0..b.y1) for (x in b.x0..b.x1) {
+                val bi = r.t.bid[y * r.t.w + x]
+                if (bi < 0 || r.t.blocks[bi].index != b.index) continue
+                val fx = x + 0.5f; val fy = y + 0.5f
+                spots++
+                val old = r.houses.filter { g.inReach(r, it, fx, fy) }.minByOrNull { r.metresTo(it, fx, fy) }
+                if (old?.id != h.id) oldWrong++
+                if (g.askAt(r, fx, fy)?.id != h.id) newWrong++
+            }
+        }
+        println("ask: $spots spots on houses; the old choice missed $oldWrong, the new one $newWrong")
+        assertTrue(oldWrong > 0)
+        assertEquals(0, newWrong)
+        // a tapped house within reach wins over the one stood on
+        val h = r.houses.first { a -> r.houses.any { it.id != a.id && g.inReach(r, it, a.block.cx.toFloat(), a.block.y1.toFloat()) } }
+        val other = r.houses.first { it.id != h.id && g.inReach(r, it, h.block.cx.toFloat(), h.block.y1.toFloat()) }
+        assertEquals(other.id, g.askAt(r, h.block.cx.toFloat(), h.block.y1.toFloat(), other.id)?.id)
+    }
 }

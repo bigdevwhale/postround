@@ -440,7 +440,7 @@ private fun ActionPanel(c: AppContainer, nav: Nav, me: Geo, route: List<House>, 
             }
             if (c.nearPost(me) && s.bag.any { it.to == "post" }) PixelButton(w(ru, "Сдать посылку на почту", "Hand the parcel in"), { nav.open(Sheet.Post(c.post())) }, kind = Kind.PRIMARY)
             if (s.bag.any { it.kind == "riddle" }) {
-                val near = r.houses.filter { c.game.inReach(r, it, mx, my) }.minByOrNull { r.metresTo(it, mx, my) }
+                val near = c.game.askAt(r, mx, my, sel)
                 if (near != null) PixelButton(w(ru, "Спросить здесь про письмо без адреса", "Ask here about the unaddressed letter"), { c.ask(near.id)?.let { nav.open(Sheet.Ask(it)) } }, kind = Kind.GHOST)
             }
         }

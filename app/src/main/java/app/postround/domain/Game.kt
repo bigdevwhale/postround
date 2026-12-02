@@ -262,6 +262,24 @@ class Game(val c: Content) {
     /** Is the postman close enough to this house (a GPS fix at [x], [y] in map pixels)? */
     fun inReach(r: Round, h: House, x: Float, y: Float) = r.metresTo(h, x, y) <= REACH
 
+    /**
+     * The house to ask about the unaddressed letter (#31). A tall house's drawn walls reach over a small one beside it,
+     * so the distance with the walls ties them; the ground decides instead: the house tapped, if it's within reach,
+     * else the one stood on, else the nearest footprint.
+     */
+    fun askAt(r: Round, x: Float, y: Float, sel: String? = null): House? {
+        val near = r.houses.filter { inReach(r, it, x, y) }
+        if (near.isEmpty()) return null
+        sel?.let { id -> near.firstOrNull { it.id == id }?.let { return it } }
+        val xi = x.toInt(); val yi = y.toInt()
+        val on = if (xi in 0 until r.t.w && yi in 0 until r.t.h) r.t.bid[yi * r.t.w + xi].let { if (it >= 0) r.t.blocks[it].index else -1 } else -1
+        near.firstOrNull { it.block.index == on }?.let { return it }
+        return near.minBy { h ->
+            val b = h.block
+            kotlin.math.hypot(maxOf(0f, b.x0 - x, x - b.x1).toDouble(), maxOf(0f, b.y0 - y, y - b.y1).toDouble())
+        }
+    }
+
     fun step(it: Item): Step? = if (it.arc.isEmpty()) null else c.arc[it.arc]?.steps?.getOrNull(it.st)
 
     /** What a piece of mail says and how it's taken, without changing anything. */
