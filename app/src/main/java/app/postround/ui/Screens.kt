@@ -162,8 +162,8 @@ fun AlbumScreen(nav: Nav) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Text(w(ru, "Марки улиц", "Street stamps"), style = T.Title)
-                Text(w(ru, "У каждой улицы района своя марка. Она приходит с первым вручением на этой улице. Собрано $got из ${streets.size}.",
-                    "Every street of the district has its own stamp. It comes with your first delivery there. $got of ${streets.size} collected."), style = T.Small)
+                Text(w(ru, "У каждой улицы вашего обхода своя марка. Она приходит с первым вручением на этой улице. Собрано $got из ${streets.size}. Обход растёт – прибавляются и улицы.",
+                    "Every street of your round has its own stamp. It comes with your first delivery there. $got of ${streets.size} collected. As the round grows, so do its streets."), style = T.Small)
                 Segments(got / streets.size.coerceAtLeast(1).toFloat(), Modifier.padding(top = 6.dp), 20)
             }
         }

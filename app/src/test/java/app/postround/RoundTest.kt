@@ -25,7 +25,7 @@ class RoundTest {
     private fun round(): Round {
         val json = javaClass.classLoader!!.getResource("petrogradka.osm.json")!!.readText()
         val d = District.parse(json, DemoSeed.BOX)
-        return Round(d, Terrain(d))
+        return Round(d, Terrain(d), DemoSeed.HOME)
     }
 
     @Test
@@ -143,5 +143,49 @@ class RoundTest {
         val h = r.houses.first { a -> r.houses.any { it.id != a.id && g.inReach(r, it, a.block.cx.toFloat(), a.block.y1.toFloat()) } }
         val other = r.houses.first { it.id != h.id && g.inReach(r, it, h.block.cx.toFloat(), h.block.y1.toFloat()) }
         assertEquals(other.id, g.askAt(r, h.block.cx.toFloat(), h.block.y1.toFloat(), other.id)?.id)
+    }
+
+    /** A country map with no house numbers: the buildings around home get them, the same way each time. */
+    @Test
+    fun neighboursOnABareMap() {
+        val json = javaClass.classLoader!!.getResource("petrogradka.osm.json")!!.readText()
+        fun bare(): Round {
+            val d = District.parse(json, DemoSeed.BOX)
+            val b = District(d.south, d.west, d.north, d.east, d.mpp, d.buildings, d.roads, d.water, d.greens, d.trees, d.lamps, d.places, emptyList(), d.shut)
+            return Round(b, Terrain(b), DemoSeed.HOME)
+        }
+        val r = bare()
+        println("neighbours ${r.houses.size} on ${r.streets.size} streets")
+        assertTrue(r.houses.size >= 40)
+        assertTrue(r.houses.all { it.guessed })
+        assertEquals(r.houses.map { it.id }, bare().houses.map { it.id })
+        assertTrue(round().houses.none { it.guessed })
+    }
+
+    /** Stamps on offer are the streets of today's round, plus those already collected (#34). */
+    @Test
+    fun stampsOfTheRound() {
+        val r = round()
+        val g = Game(content)
+        val s = g.newGame(DemoSeed.HOME, Now(LocalDate.of(2026, 10, 1)))
+        val open = g.openStreets(s, r)
+        val round = g.onRound(s, r).mapTo(HashSet()) { it.street }
+        assertTrue(open.all { it in round })
+        assertTrue(open.size < r.streets.size)
+    }
+
+    /** Out on the round no new doors appear: what didn't fit waits for tomorrow's bag (#33). */
+    @Test
+    fun noNewDoorsMidday() {
+        val r = round()
+        val g = Game(content)
+        val today = LocalDate.of(2026, 10, 1)
+        val s = g.newGame(DemoSeed.HOME, Now(today))
+        g.morning(s, r, Now(today))
+        val h = g.onRound(s, r).first()
+        s.queue += app.postround.domain.Item(s.nextId++, "letter", h.id, arrive = s.day)
+        s.bag.clear()
+        assertTrue(g.topUp(s, Now(today), midday = true).isEmpty())
+        assertEquals(1, g.topUp(s, Now(today)).size)
     }
 }

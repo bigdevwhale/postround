@@ -6,6 +6,22 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.5.0] - 2026-12-08
+
+### Added
+- Neighbours for the countryside: when fewer than 25 houses with a number stand within 500 m of home, the buildings around it with no number on the map (up to 760 m, up to 120 of them) get the next numbers of the nearest street, or «Околица, N» where no named street is near. The round has doors to walk to.
+
+### Fixed
+- The stamp album shows the streets of today's round and those already collected, not every street of the district that never gets mail; it grows as the round does (#34).
+- No new doors turn up during the day: mail that didn't fit in the bag waits for the next morning's bag; out on the round only a telegram can come (#33).
+
+<!-- tg
+Почтальон 1.5.0
+Вдали от города появились соседи: дома без номеров вокруг дома получают адреса, и обходу есть куда вести.
+В альбоме только марки улиц вашего обхода – с ростом обхода их становится больше.
+Днём на маршруте больше не появляются новые адреса: что не влезло в сумку, придёт утром.
+-->
+
 ## [1.4.1] - 2026-12-02
 
 ### Fixed

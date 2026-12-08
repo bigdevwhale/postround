@@ -102,9 +102,9 @@ class Game(val c: Content) {
 
     fun reopen(s: GameState, id: String) { s.closed -= id }
 
-    /** Streets whose stamp can still be had: collected already, or with a house the postman can reach (#29). */
+    /** Streets whose stamp can be had now: collected already, or with a house on today's round (#29, #34). */
     fun openStreets(s: GameState, r: Round): List<String> {
-        val open = r.houses.filter { it.id !in s.closed }.mapTo(HashSet()) { it.street }
+        val open = onRound(s, r).mapTo(HashSet()) { it.street }
         return r.streets.filter { it in s.streets || it in open }
     }
 
@@ -326,7 +326,7 @@ class Game(val c: Content) {
         var stamp: String? = null
         if (h.street !in s.streets) { s.streets[h.street] = now.day; s.today().streets++; stamp = h.street }
         val up = rank(s).takeIf { it > rankBefore }?.let { RANKS[it].second }
-        topUp(s, now)
+        topUp(s, now, midday = true)
         return Result(h, shown, notes, stamp, up)
     }
 
@@ -389,11 +389,13 @@ class Game(val c: Content) {
     /**
      * Mail promised for today comes into the bag as far as it holds it (#24): the rest waits in the queue for room
      * or for tomorrow. A telegram from a story comes only in the day shift, 8:00–21:00, never into the night bag.
+     * Out on the round ([midday]) only such a telegram comes: the day's doors stay as they were in the morning (#33).
      */
-    fun topUp(s: GameState, now: Now): List<Item> {
+    fun topUp(s: GameState, now: Now, midday: Boolean = false): List<Item> {
         val out = ArrayList<Item>()
         for (it in s.queue.filter { it.arrive <= now.day }.sortedBy { it.arrive }) {
             if (it.kind == "telegram" && now.hour !in 8..20) continue
+            if (midday && it.kind != "telegram") continue
             if (load(s) + it.weight > cap(s)) continue
             s.queue.remove(it)
             val n = it.copy(id = s.nextId++)

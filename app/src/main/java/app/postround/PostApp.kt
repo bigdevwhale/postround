@@ -115,7 +115,7 @@ class AppContainer(context: Context) {
         stage.value = "terrain"
         val t = Terrain(d)
         district = d; terrain = t
-        round = Round(d, t)
+        round = Round(d, t, home)
         // after a move or with works newly left out, everyone whose house is gone finds a new one (#4, #5)
         round?.let { r -> synchronized(this) { game.rehome(s, r) } }
         android.util.Log.i("Postround", "district ${d.w}x${d.h}, ${d.addrs.size} addresses, ${round?.houses?.size} houses")
@@ -209,7 +209,7 @@ class AppContainer(context: Context) {
         val now = now()
         store.remember(now.day, now.sky)
         game.morning(s, r, now)?.let { m -> if (!m.fresh || s.bag.isNotEmpty()) morning = m }
-        game.topUp(s, now)
+        game.topUp(s, now, midday = true)
         changed()
     }
 
@@ -331,7 +331,7 @@ class AppContainer(context: Context) {
                 // a telegram comes only to a postman who is out: on the round, or with the game open (#30)
                 if (visible || WalkService.running) game.walked(s, r, now, m, x, y)?.let { tg -> telegram.value = tg; notify(Notes.telegram(this, tg)) }
                 else game.walkedOnly(s, now, m)
-                game.topUp(s, now)
+                game.topUp(s, now, midday = true)
             }
         }
         lastFix = at; lastFixAt = t; lastFixAcc = accuracy

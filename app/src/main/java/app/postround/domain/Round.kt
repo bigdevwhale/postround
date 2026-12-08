@@ -17,6 +17,10 @@ class House(
     /** Where the postman stands at the door: a pavement pixel in front of the house. */
     val doorX: Int, val doorY: Int,
 ) {
+    /** No number on the map: a neighbour's house numbered by the game, on a sparse country map. */
+    var guessed: Boolean = false
+        internal set
+
     /** A corner house's other address on the cross street ("street|number"), as on its second plate (#26). */
     var alt: String = ""
         internal set
@@ -34,7 +38,8 @@ class Signs(val colour: Int, val storeys: Int, val near: List<String>)
  * The postman's round: every building of the district that has an address, the post office, the streets.
  * Built once per district from the map, with no randomness, so house ids survive restarts.
  */
-class Round(val d: District, val t: Terrain) {
+/** [home] is where the postman lives (lat, lon); the middle of the district if not given. */
+class Round(val d: District, val t: Terrain, home: Geo? = null) {
     val houses: List<House>
     val byId: Map<String, House>
     val byBlock: Map<Int, House>
@@ -94,6 +99,7 @@ class Round(val d: District, val t: Terrain) {
             out[id] = House(id, street, num, b, kind, dx, dy).also { atBlock[b.index] = it }
             taken += b.index
         }
+        neighbours(out, taken, home, ::nearestStreet)
         houses = out.values.toList()
         byId = out
         byBlock = houses.associateBy { it.block.index }
@@ -115,6 +121,35 @@ class Round(val d: District, val t: Terrain) {
             if (hs.count { green(it.doorX, it.doorY, 10) > 40 } * 2 >= hs.size) opts += "park"
             opts += listOf("houses", "roofs", "lamp", "arch")[(strHash(s) % 4).toInt()]
             opts[(strHash(s) % min(opts.size, 2)).toInt()]
+        }
+    }
+
+    /**
+     * Far from town the map has few house numbers, and the round would send the postman kilometres away. Then the
+     * buildings with no number around home get one: the nearest street's next numbers,
+     * or «Околица» with no named street nearby. In order of the map, so the same map numbers them the same way.
+     */
+    private fun neighbours(out: LinkedHashMap<String, House>, taken: HashSet<Int>, home: Geo?, nearestStreet: (Float, Float) -> String?) {
+        val cx = home?.let { d.x(it.lon) } ?: (d.w / 2f); val cy = home?.let { d.y(it.lat) } ?: (d.h / 2f)
+        val near = SPARSE_M / d.mpp
+        fun dist(x: Float, y: Float) = hypot((x - cx).toDouble(), (y - cy).toDouble())
+        if (out.values.count { dist(it.doorX.toFloat(), it.doorY.toFloat()) <= near } >= SPARSE_MIN) return
+        val free = t.blocks.filter { b ->
+            b.index !in taken && b.area >= 25 && b.kind !in SKIP && dist(b.cx, b.cy) <= d.mpp.let { MAX_M / it } &&
+                d.shut.none { inside(it, b.cx, b.cy) }
+        }.sortedBy { dist(it.cx, it.cy) }.take(MAX_NEW)
+        val next = HashMap<String, Int>()
+        for (h in out.values) h.number.takeWhile { it.isDigit() }.toIntOrNull()?.let { n -> next[h.street] = max(next[h.street] ?: 0, n) }
+        for (b in free.sortedWith(compareBy({ it.cy.roundToInt() / 40 }, { it.cx }))) {
+            val street = nearestStreet(b.cx, b.cy) ?: OUTSKIRTS
+            val n = (next[street] ?: 0) + 1
+            next[street] = n
+            val id = "$street|$n"
+            if (id in out) continue
+            val kind = if (b.kind in SHOPS) "shop" else if (b.kind in INST) "inst" else "home"
+            val (dx, dy) = door(b)
+            out[id] = House(id, street, n.toString(), b, kind, dx, dy).also { it.guessed = true }
+            taken += b.index
         }
     }
 
@@ -183,6 +218,12 @@ class Round(val d: District, val t: Terrain) {
     companion object {
         val SHOPS = setOf("retail", "commercial", "kiosk", "supermarket", "shop")
         val INST = setOf("school", "kindergarten", "university", "college", "office", "public", "civic", "government", "hospital")
+        /** A map with fewer than [SPARSE_MIN] numbered houses within [SPARSE_M] of home gets neighbours. */
+        const val SPARSE_MIN = 25
+        const val SPARSE_M = 500.0
+        const val MAX_M = 760.0
+        const val MAX_NEW = 120
+        const val OUTSKIRTS = "Околица"
         val SKIP = setOf("garage", "garages", "shed", "hut", "roof", "carport", "service", "industrial", "warehouse", "construction", "ruins", "transformer_tower", "bunker", "ship")
 
         /** Whether (x, y) lies inside the outer ring of [p]. */
@@ -212,6 +253,7 @@ class Round(val d: District, val t: Terrain) {
 
         /** "улица Воскова" → "ул. Воскова", "Введенская улица" → "Введенская ул.". Streets keep their local language. */
         fun short(street: String, ru: Boolean): String {
+            if (street == OUTSKIRTS && !ru) return "Outskirts"
             var s = street
             for ((a, b) in RU + EN) s = s.replace(Regex("(^|\\s)$a(\\s|$)")) { m -> m.groupValues[1] + b + m.groupValues[2] }
             return s
