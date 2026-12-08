@@ -90,8 +90,13 @@ class Game(val c: Content) {
         val rad = radius(s) / r.d.mpp
         val open = r.houses.filter { it.id !in s.closed }
         val list = open.filter { hypot((it.doorX - hx).toDouble(), (it.doorY - hy).toDouble()) <= rad }
-        // a sparse map: take the nearest forty, wherever they are
-        return if (list.size >= 25) list else open.sortedBy { hypot((it.doorX - hx).toDouble(), (it.doorY - hy).toDouble()) }.take(40)
+        if (list.size >= 25) return list
+        // a sparse map: forty houses, spread evenly by distance over the village (up to [Round.MAX_M]) rather than the
+        // forty nearest, which in a big village are all one corner (Green Street #74)
+        val all = open.sortedBy { hypot((it.doorX - hx).toDouble(), (it.doorY - hy).toDouble()) }
+        val village = all.filter { hypot((it.doorX - hx).toDouble(), (it.doorY - hy).toDouble()) * r.d.mpp <= Round.MAX_M }
+        if (village.size <= 40) return (village + all).distinct().take(40)
+        return (0 until 40).map { village[it * village.size / 40] }
     }
 
     /** Mail can go to this door: the post office, or a house on the map not marked unreachable. */

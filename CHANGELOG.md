@@ -6,6 +6,15 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.5.1] - 2026-12-08
+
+### Fixed
+- **A round spread over the village:** on a sparse map the round took the forty houses nearest home – in a big village, one corner. Now forty houses spread evenly by distance up to 760 m.
+
+<!-- tg
+В большой деревне обход больше не сбивается в один угол: дома для писем берутся по всему посёлку
+-->
+
 ## [1.5.0] - 2026-12-08
 
 ### Added
